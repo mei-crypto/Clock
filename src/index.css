@@ -4,10 +4,12 @@
 
 :root {
   color-scheme: dark;
+  --focus-font-stack: 'SF Pro Display', 'HarmonyOS Sans SC', 'PingFang SC', 'Noto Sans SC', system-ui, -apple-system, sans-serif;
 }
 
 * {
   -webkit-tap-highlight-color: transparent;
+  box-sizing: border-box;
 }
 
 html,
@@ -19,55 +21,168 @@ body,
 }
 
 body {
-  font-family: 'Noto Sans SC', system-ui, -apple-system, sans-serif;
-  background: #0a0420;
-  color: #e9d5ff;
+  font-family: var(--focus-font-stack);
+  background: #0b0d12;
+  color: #f2f4f7;
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
   user-select: none;
+  -webkit-user-select: none;
 }
 
-@layer components {
-  .glass {
-    @apply bg-white/5 backdrop-blur-xl border border-white/10;
-  }
-  .glass-strong {
-    @apply bg-white/10 backdrop-blur-2xl border border-white/20;
-  }
-  .text-gradient-gold {
-    background: linear-gradient(135deg, #fbbf24 0%, #fde68a 50%, #c4b5fd 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-  }
-  .text-gradient-violet {
-    background: linear-gradient(135deg, #c4b5fd 0%, #8b5cf6 50%, #fbbf24 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-  }
+button {
+  font-family: inherit;
+  cursor: pointer;
+  border: none;
+  background: none;
+  padding: 0;
+  color: inherit;
 }
 
-/* 自定义滚动条（勋章/历史面板） */
+/* 滚动条 */
 .scroll-area::-webkit-scrollbar {
-  width: 4px;
+  width: 3px;
 }
 .scroll-area::-webkit-scrollbar-track {
   background: transparent;
 }
 .scroll-area::-webkit-scrollbar-thumb {
-  background: rgba(196, 181, 253, 0.3);
+  background: rgba(255, 255, 255, 0.10);
   border-radius: 2px;
 }
 .scroll-area::-webkit-scrollbar-thumb:hover {
-  background: rgba(196, 181, 253, 0.5);
+  background: rgba(255, 255, 255, 0.18);
 }
 
-/* 安全区域 */
+/* iOS 安全区 */
 .safe-top {
   padding-top: env(safe-area-inset-top, 0px);
 }
 .safe-bottom {
   padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* 行截断 */
+.line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* —————— 背景流态光晕动画（纯 CSS，GPU 加速）—————— */
+
+/* 主光晕：中央，慢呼吸 + 漂移 */
+@keyframes liuxinFluidMain {
+  0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.7; }
+  25% { transform: translate(-20px, 15px) scale(1.05); opacity: 0.95; }
+  50% { transform: translate(15px, -10px) scale(0.97); opacity: 0.85; }
+  75% { transform: translate(-10px, 20px) scale(1.03); opacity: 1; }
+}
+@keyframes liuxinFluidMainRunning {
+  0%, 100% { transform: translate(0, 0) scale(1.02); opacity: 0.85; }
+  25% { transform: translate(-25px, 18px) scale(1.1); opacity: 1; }
+  50% { transform: translate(18px, -12px) scale(0.98); opacity: 0.95; }
+  75% { transform: translate(-12px, 22px) scale(1.06); opacity: 1; }
+}
+
+/* 副光晕 1：左上，反向漂移 */
+@keyframes liuxinFluidTL {
+  0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.6; }
+  33% { transform: translate(35px, 25px) scale(1.08); opacity: 0.9; }
+  66% { transform: translate(-20px, 30px) scale(0.94); opacity: 0.75; }
+}
+
+/* 副光晕 2：右下，更慢漂移 */
+@keyframes liuxinFluidBR {
+  0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.65; }
+  40% { transform: translate(-40px, -25px) scale(1.06); opacity: 0.9; }
+  70% { transform: translate(25px, -15px) scale(0.96); opacity: 0.8; }
+}
+
+/* 副光晕 3：右上小亮点，最快呼吸 */
+@keyframes liuxinFluidTR {
+  0%, 100% { transform: translate(0, 0) scale(0.95); opacity: 0.5; }
+  50% { transform: translate(-15px, 20px) scale(1.1); opacity: 0.85; }
+}
+@keyframes liuxinFluidTRRunning {
+  0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.7; }
+  50% { transform: translate(-18px, 22px) scale(1.15); opacity: 1; }
+}
+
+/* 运行时金色光晕 */
+@keyframes liuxinFluidGold {
+  0%, 100% { opacity: 0; transform: scale(0.95); }
+  50% { opacity: 1; transform: scale(1.05); }
+}
+
+.liuxin-fluid-main {
+  animation: liuxinFluidMain 16s ease-in-out infinite;
+}
+.liuxin-fluid-main.is-running {
+  animation: liuxinFluidMainRunning 11s ease-in-out infinite;
+}
+.liuxin-fluid-tl {
+  animation: liuxinFluidTL 19s ease-in-out infinite;
+}
+.liuxin-fluid-br {
+  animation: liuxinFluidBR 23s ease-in-out infinite;
+}
+.liuxin-fluid-tr {
+  animation: liuxinFluidTR 13s ease-in-out infinite;
+}
+.liuxin-fluid-tr.is-running {
+  animation: liuxinFluidTRRunning 9s ease-in-out infinite;
+}
+.liuxin-fluid-gold {
+  animation: liuxinFluidGold 14s ease-in-out infinite;
+}
+
+/* 尊重用户的减少动画偏好 */
+@media (prefers-reduced-motion: reduce) {
+  .liuxin-fluid-main,
+  .liuxin-fluid-main.is-running,
+  .liuxin-fluid-tl,
+  .liuxin-fluid-br,
+  .liuxin-fluid-tr,
+  .liuxin-fluid-tr.is-running,
+  .liuxin-fluid-gold {
+    animation: none;
+  }
+}
+
+/* 全局性能：所有动画走 transform/opacity，避免重排 */
+.liuxin-fluid-main,
+.liuxin-fluid-tl,
+.liuxin-fluid-br,
+.liuxin-fluid-tr,
+.liuxin-fluid-gold {
+  backface-visibility: hidden;
+  perspective: 1000px;
+}
+
+/* 圆环数字辉光呼吸（运行时） */
+@keyframes liuxinRingTextBreath {
+  0%, 100% {
+    text-shadow:
+      0 0 20px rgba(10, 132, 255, 0.18),
+      0 0 40px rgba(10, 132, 255, 0.08);
+  }
+  50% {
+    text-shadow:
+      0 0 32px rgba(10, 132, 255, 0.35),
+      0 0 70px rgba(10, 132, 255, 0.18);
+  }
+}
+.liuxin-ring-text-breath {
+  animation: liuxinRingTextBreath 4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liuxin-ring-text-breath {
+    animation: none;
+    text-shadow: 0 0 24px rgba(10, 132, 255, 0.25);
+  }
 }

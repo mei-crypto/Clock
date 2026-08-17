@@ -74,3 +74,24 @@ export interface RewardEvent {
   milestone: RewardMilestone
   triggeredAt: number
 }
+
+/** 境界提升事件 */
+export interface RealmUpEvent {
+  id: string
+  /** 新境界 ID */
+  realmId: number
+  /** 旧境界 ID */
+  fromRealmId: number
+  triggeredAt: number
+}
+
+/** 计时器样式枚举 */
+export type TimerStyle = 'ring' | 'digit' | 'moon' | 'grid'
+
+/** 用户偏好（持久化） */
+export interface UserPreferences {
+  /** 计时器样式 */
+  timerStyle: TimerStyle
+  /** 最近使用的目标分钟数（用于自定义输入默认值） */
+  lastCustomMinutes: number
+}

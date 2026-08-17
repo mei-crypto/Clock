@@ -1,26 +1,55 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { AnimatePresence } from 'framer-motion'
 import ImmersiveBackground from './components/ImmersiveBackground'
 import FocusTimer from './components/FocusTimer'
 import RewardOverlay from './components/RewardOverlay'
+import RealmUpOverlay from './components/RealmUpOverlay'
+import RealmIndicator from './components/RealmIndicator'
 import BadgePanel from './components/BadgePanel'
+import DevTestPanel from './components/DevTestPanel'
 import { useFocusStore } from './store/focusStore'
 
 export default function App() {
   const [showBadges, setShowBadges] = useState(false)
+  const [showDev, setShowDev] = useState(false)
   const status = useFocusStore((s) => s.status)
-  const stats = useFocusStore((s) => s.stats)
   const elapsedSec = useFocusStore((s) => s.elapsedSec)
+  const unlockedCount = useFocusStore((s) => s.stats.unlockedBadges.length)
 
-  // 主题强度随专注进度增强
-  const intensity = status === 'running' ? Math.min(5, 1 + Math.floor(elapsedSec / 600)) : 1
+  // —— 开发面板入口：长按 logo 1.5s ——
+  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const handleLogoDown = () => {
+    longPressTimer.current = setTimeout(() => {
+      setShowDev(true)
+    }, 1500)
+  }
+  const handleLogoUp = () => {
+    if (longPressTimer.current) {
+      clearTimeout(longPressTimer.current)
+      longPressTimer.current = null
+    }
+  }
 
-  // 动态文档标题
+  // —— 开发面板入口：Ctrl+Shift+D ——
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.shiftKey && (e.key === 'D' || e.key === 'd')) {
+        e.preventDefault()
+        setShowDev((v) => !v)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  // 动态标题
   useEffect(() => {
     if (status === 'running') {
       const m = Math.floor(elapsedSec / 60)
       const s = elapsedSec % 60
-      document.title = `专注中 ${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')} · 流心`
+      document.title = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')} · 流心`
+    } else if (status === 'paused') {
+      document.title = '已暂停 · 流心'
     } else {
       document.title = '流心 · 专注'
     }
@@ -28,65 +57,84 @@ export default function App() {
 
   return (
     <div className="relative w-full h-full min-h-screen flex flex-col">
-      <ImmersiveBackground intensity={intensity} />
+      <ImmersiveBackground running={status === 'running'} />
 
-      {/* 顶部栏 */}
-      <header className="safe-top px-6 py-5 flex items-center justify-between relative z-10">
-        <div className="flex items-center gap-3">
-          {/* 流心 logo 小图标 */}
-          <div className="relative w-8 h-8 flex items-center justify-center">
-            <svg width="28" height="28" viewBox="0 0 64 64" fill="none">
+      {/* 顶部导航栏 */}
+      <header className="safe-top px-6 pt-4 pb-2 flex items-center justify-between relative z-10">
+        <div className="flex items-center gap-2.5">
+          {/* 极简 logo — 圆点 + 产品名（长按 1.5s 打开开发面板） */}
+          <div
+            className="relative w-8 h-8 flex items-center justify-center cursor-pointer"
+            onMouseDown={handleLogoDown}
+            onMouseUp={handleLogoUp}
+            onMouseLeave={handleLogoUp}
+            onTouchStart={handleLogoDown}
+            onTouchEnd={handleLogoUp}
+            title="长按 1.5s 打开测试面板"
+          >
+            <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
               <defs>
-                <linearGradient id="logoG" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stopColor="#8b5cf6" />
-                  <stop offset="100%" stopColor="#fbbf24" />
+                <linearGradient id="dotLogo" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor="#0a84ff" />
+                  <stop offset="100%" stopColor="#409cff" />
                 </linearGradient>
               </defs>
-              <path
-                d="M32 54s-22-12.5-22-28a12 12 0 0 1 22-6.5A12 12 0 0 1 54 26c0 15.5-22 28-22 28z"
-                fill="url(#logoG)"
-              />
+              <circle cx="14" cy="14" r="7" fill="url(#dotLogo)" />
+              <circle cx="14" cy="14" r="11" fill="none" stroke="rgba(10,132,255,0.2)" strokeWidth="1" />
             </svg>
           </div>
           <div>
-            <h1 className="font-display text-xl font-semibold text-gradient-gold leading-none">流心</h1>
-            <p className="text-[10px] text-liuxin-glow/40 tracking-[0.3em] mt-0.5">LIUXIN</p>
+            <h1 className="font-display text-[17px] font-semibold text-text-primary tracking-tight leading-none">
+              流心
+            </h1>
+            <p className="text-[10px] text-text-tertiary tracking-[0.25em] mt-1">LIU XIN</p>
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowBadges(true)}
-          className="flex items-center gap-2 px-4 py-2 rounded-full glass hover:bg-white/10 transition-all"
-        >
-          <span className="text-sm text-liuxin-glow/80">
-            勋章 <span className="text-gradient-gold font-display">{stats.unlockedBadges.length}</span>
-          </span>
-          <span className="text-xs text-liuxin-glow/40">·</span>
-          <span className="text-sm text-liuxin-glow/80">
-            <span className="text-gradient-gold font-display">{(stats.totalFocusSec / 3600).toFixed(1)}</span> 时
-          </span>
-        </button>
+        <div className="flex items-center gap-2">
+          {/* 境界指示器 */}
+          <RealmIndicator />
+
+          {/* 成就按钮 */}
+          <button
+            type="button"
+            onClick={() => setShowBadges(true)}
+            className="flex items-center gap-1.5 h-10 px-3.5 rounded-full bg-white/[0.04] border border-white/[0.06] hover:bg-white/[0.07] transition-colors active:scale-[0.98]"
+          >
+            <span className="text-text-primary font-medium tabular-nums text-[13.5px]">
+              {unlockedCount}
+            </span>
+            <span className="text-text-tertiary text-[12px]">成就</span>
+          </button>
+        </div>
       </header>
 
-      {/* 主区域 */}
+      {/* 主区 */}
       <main className="flex-1 flex flex-col items-center justify-center relative z-10">
         <FocusTimer />
       </main>
 
       {/* 底部签名 */}
-      <footer className="safe-bottom px-6 py-4 text-center relative z-10">
-        <p className="text-[10px] text-liuxin-glow/30 tracking-[0.3em]">
-          让时间在心中流淌 · by ZhangFan
+      <footer className="safe-bottom px-6 pb-5 pt-2 text-center relative z-10">
+        <p className="text-[10.5px] text-text-tertiary/70 tracking-[0.28em]">
+          by ZhangFan
         </p>
       </footer>
 
-      {/* 奖励覆盖层 */}
+      {/* 奖励 */}
       <RewardOverlay />
+
+      {/* 境界提升 */}
+      <RealmUpOverlay />
 
       {/* 勋章面板 */}
       <AnimatePresence>
         {showBadges && <BadgePanel onClose={() => setShowBadges(false)} />}
+      </AnimatePresence>
+
+      {/* 开发测试面板 */}
+      <AnimatePresence>
+        {showDev && <DevTestPanel onClose={() => setShowDev(false)} />}
       </AnimatePresence>
     </div>
   )

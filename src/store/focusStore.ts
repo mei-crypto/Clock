@@ -1,7 +1,26 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
-import type { FocusSession, RewardEvent, SessionStatus, UserStats } from '../types'
+import type {
+  FocusSession,
+  RealmUpEvent,
+  RewardEvent,
+  SessionStatus,
+  TimerStyle,
+  UserPreferences,
+  UserStats,
+} from '../types'
 import { BADGES, REWARD_MILESTONES } from '../data/badges'
+import { getRealmBySec, REALMS as REALMS_LIST, type Realm } from '../data/realms'
+
+/** 开发测试场景 */
+export type DevScenario =
+  | 'novice'
+  | 'advanced'
+  | 'master'
+  | 'completionist'
+  | 'rewards'
+  | 'clean'
+  | 'realm_jump'
 
 /** 获取今日日期键 YYYY-MM-DD */
 function todayKey(): string {
@@ -38,6 +57,14 @@ function defaultStats(): UserStats {
   }
 }
 
+/** 默认偏好 */
+function defaultPrefs(): UserPreferences {
+  return {
+    timerStyle: 'ring',
+    lastCustomMinutes: 25,
+  }
+}
+
 interface FocusStore {
   // —— 运行时状态 ——
   status: SessionStatus
@@ -51,11 +78,16 @@ interface FocusStore {
   lastSession: FocusSession | null
   /** 待播放的奖励事件队列 */
   pendingRewards: RewardEvent[]
+  /** 待播放的境界提升事件队列 */
+  pendingRealmUps: RealmUpEvent[]
   /** 本会话内已触发的里程碑阈值（避免重复触发） */
   sessionTriggered: number[]
 
   // —— 持久化统计 ——
   stats: UserStats
+
+  // —— 用户偏好（持久化） ——
+  prefs: UserPreferences
 
   // —— 历史 ——
   history: FocusSession[]
@@ -77,10 +109,35 @@ interface FocusStore {
   reset: () => void
   /** 消费一个奖励事件 */
   consumeReward: () => RewardEvent | undefined
+  /** 消费一个境界提升事件 */
+  consumeRealmUp: () => RealmUpEvent | undefined
   /** 重算并返回新解锁的勋章 ID 列表 */
   recheckBadges: () => string[]
   /** 清空所有数据（开发用） */
   clearAll: () => void
+
+  // —— 偏好 ——
+  /** 更新计时器样式 */
+  setTimerStyle: (style: TimerStyle) => void
+  /** 更新最近使用的自定义分钟数 */
+  setLastCustomMinutes: (min: number) => void
+  /** 获取当前境界（基于 stats.totalFocusSec） */
+  getCurrentRealm: () => Realm
+
+  // —— 开发测试 ——
+  /** 注入模拟统计场景，返回结算报告 */
+  devInject: (scenario: DevScenario) => DevReport
+  /** 把所有里程碑奖励依次入队（用于测试弹窗） */
+  devEnqueueAllRewards: () => void
+}
+
+/** 开发注入结算报告 */
+export interface DevReport {
+  scenario: DevScenario
+  stats: UserStats
+  newlyUnlockedBadges: string[]
+  totalBadges: number
+  queuedRewards: number
 }
 
 export const useFocusStore = create<FocusStore>()(
@@ -92,8 +149,10 @@ export const useFocusStore = create<FocusStore>()(
       sessionStartAt: null,
       lastSession: null,
       pendingRewards: [],
+      pendingRealmUps: [],
       sessionTriggered: [],
       stats: defaultStats(),
+      prefs: defaultPrefs(),
       history: [],
 
       startSession: (targetSec) => {
@@ -203,6 +262,19 @@ export const useFocusStore = create<FocusStore>()(
           stats.unlockedBadges = [...stats.unlockedBadges, ...newlyUnlocked]
         }
 
+        // 境界提升检测
+        const newRealmUps: RealmUpEvent[] = []
+        const beforeRealm = getRealmBySec(state.stats.totalFocusSec)
+        const afterRealm = getRealmBySec(stats.totalFocusSec)
+        if (afterRealm.id > beforeRealm.id) {
+          newRealmUps.push({
+            id: `rup_${Date.now()}`,
+            realmId: afterRealm.id,
+            fromRealmId: beforeRealm.id,
+            triggeredAt: Date.now(),
+          })
+        }
+
         set({
           status: 'idle',
           lastSession: session,
@@ -211,6 +283,7 @@ export const useFocusStore = create<FocusStore>()(
           sessionTriggered: [],
           stats,
           history: [session, ...state.history].slice(0, 200),
+          pendingRealmUps: [...state.pendingRealmUps, ...newRealmUps],
         })
 
         return session
@@ -235,12 +308,24 @@ export const useFocusStore = create<FocusStore>()(
             : null
 
         const stats = { ...state.stats }
+        let newRealmUps: RealmUpEvent[] = []
         if (session) {
+          const beforeRealm = getRealmBySec(state.stats.totalFocusSec)
           stats.totalFocusSec += session.durationSec
           stats.interruptedSessions += 1
           const tk = todayKey()
           stats.dailyFocus = { ...stats.dailyFocus, [tk]: (stats.dailyFocus[tk] || 0) + session.durationSec }
           stats.lastFocusDate = tk
+          // 境界提升检测
+          const afterRealm = getRealmBySec(stats.totalFocusSec)
+          if (afterRealm.id > beforeRealm.id) {
+            newRealmUps = [{
+              id: `rup_${Date.now()}`,
+              realmId: afterRealm.id,
+              fromRealmId: beforeRealm.id,
+              triggeredAt: Date.now(),
+            }]
+          }
         }
 
         set({
@@ -251,6 +336,7 @@ export const useFocusStore = create<FocusStore>()(
           sessionTriggered: [],
           stats,
           history: session ? [session, ...state.history].slice(0, 200) : state.history,
+          pendingRealmUps: [...state.pendingRealmUps, ...newRealmUps],
         })
 
         return session
@@ -292,20 +378,233 @@ export const useFocusStore = create<FocusStore>()(
           sessionStartAt: null,
           lastSession: null,
           pendingRewards: [],
+          pendingRealmUps: [],
           sessionTriggered: [],
           stats: defaultStats(),
           history: [],
         })
       },
+
+      // —————— 偏好与境界 ——————
+
+      consumeRealmUp: () => {
+        const state = get()
+        if (state.pendingRealmUps.length === 0) return undefined
+        const [first, ...rest] = state.pendingRealmUps
+        set({ pendingRealmUps: rest })
+        return first
+      },
+
+      setTimerStyle: (style) => {
+        set({ prefs: { ...get().prefs, timerStyle: style } })
+      },
+
+      setLastCustomMinutes: (min) => {
+        const safe = Math.max(1, Math.min(180, Math.floor(min)))
+        set({ prefs: { ...get().prefs, lastCustomMinutes: safe } })
+      },
+
+      getCurrentRealm: () => {
+        return getRealmBySec(get().stats.totalFocusSec)
+      },
+
+      // —————— 开发测试实现 ——————
+
+      devInject: (scenario) => {
+        const tk = todayKey()
+        const yk = yesterdayKey()
+        // 构造一个 7 天连续的 dailyFocus 键
+        const buildStreak = (days: number, perDaySec: number): Record<string, number> => {
+          const out: Record<string, number> = {}
+          for (let i = 0; i < days; i++) {
+            const d = new Date()
+            d.setDate(d.getDate() - i)
+            const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+            out[k] = perDaySec
+          }
+          return out
+        }
+
+        let stats: UserStats
+        let history: FocusSession[] = []
+
+        switch (scenario) {
+          case 'novice': {
+            // 新手：1 次完成，10 分钟，触发初息勋章 + 5 分钟里程碑
+            stats = {
+              ...defaultStats(),
+              totalFocusSec: 10 * 60,
+              completedSessions: 1,
+              longestSessionSec: 10 * 60,
+              currentStreakDays: 1,
+              bestStreakDays: 1,
+              dailyFocus: { [tk]: 10 * 60 },
+              lastFocusDate: tk,
+            }
+            history = [{
+              id: `s_mock_${Date.now()}`,
+              startedAt: Date.now() - 10 * 60 * 1000,
+              endedAt: Date.now(),
+              durationSec: 10 * 60,
+              targetSec: 10 * 60,
+              status: 'completed',
+            }]
+            break
+          }
+          case 'advanced': {
+            // 进阶：10 次完成，累计 5 小时，最长 25 分钟，连续 3 天
+            const streak = buildStreak(3, 2 * 3600)
+            stats = {
+              ...defaultStats(),
+              totalFocusSec: 5 * 3600,
+              completedSessions: 10,
+              longestSessionSec: 25 * 60,
+              currentStreakDays: 3,
+              bestStreakDays: 3,
+              dailyFocus: streak,
+              lastFocusDate: tk,
+            }
+            break
+          }
+          case 'master': {
+            // 大师：50 次完成，累计 120 小时，最长 95 分钟，连续 30 天，单日 4 小时
+            const streak = buildStreak(30, 4 * 3600)
+            stats = {
+              ...defaultStats(),
+              totalFocusSec: 120 * 3600,
+              completedSessions: 50,
+              interruptedSessions: 5,
+              longestSessionSec: 95 * 60,
+              currentStreakDays: 30,
+              bestStreakDays: 30,
+              dailyFocus: streak,
+              lastFocusDate: tk,
+            }
+            break
+          }
+          case 'completionist': {
+            // 全解锁：直接解锁所有勋章
+            stats = {
+              ...defaultStats(),
+              totalFocusSec: 200 * 3600,
+              completedSessions: 100,
+              longestSessionSec: 120 * 60,
+              currentStreakDays: 35,
+              bestStreakDays: 35,
+              dailyFocus: { [tk]: 5 * 3600, [yk]: 4 * 3600 },
+              lastFocusDate: tk,
+              unlockedBadges: BADGES.map((b) => b.id),
+            }
+            break
+          }
+          case 'rewards': {
+            // 奖励测试：保持当前 stats，仅把所有里程碑入队
+            stats = { ...get().stats }
+            break
+          }
+          case 'realm_jump': {
+            // 境界跳跃：从当前累计时数 +1 小时，跳到下一境界，触发境界提升
+            const beforeRealm = getRealmBySec(get().stats.totalFocusSec)
+            const nextRealm = REALMS_LIST.find((r) => r.id === beforeRealm.id + 1)
+            const targetSec = nextRealm ? nextRealm.thresholdSec : beforeRealm.thresholdSec
+            stats = {
+              ...defaultStats(),
+              totalFocusSec: targetSec,
+              completedSessions: Math.max(1, Math.floor(targetSec / 1800)),
+              longestSessionSec: Math.min(90 * 60, targetSec),
+              currentStreakDays: Math.max(1, Math.floor(targetSec / 3600 / 2)),
+              bestStreakDays: Math.max(1, Math.floor(targetSec / 3600 / 2)),
+              dailyFocus: { [tk]: Math.min(5 * 3600, targetSec) },
+              lastFocusDate: tk,
+            }
+            break
+          }
+          case 'clean':
+          default: {
+            stats = defaultStats()
+            break
+          }
+        }
+
+        // 重算勋章（除 completionist 已全解锁、clean 是空、rewards 不变）
+        let newlyUnlocked: string[] = []
+        if (scenario !== 'completionist' && scenario !== 'clean' && scenario !== 'rewards') {
+          for (const b of BADGES) {
+            if (!stats.unlockedBadges.includes(b.id) && b.check(stats)) {
+              newlyUnlocked.push(b.id)
+            }
+          }
+          stats.unlockedBadges = [...stats.unlockedBadges, ...newlyUnlocked]
+        }
+
+        // 奖励队列：rewards 场景全入队，novice 入第一个，其它清空
+        let pendingRewards: RewardEvent[] = []
+        if (scenario === 'rewards') {
+          pendingRewards = REWARD_MILESTONES.map((m, i) => ({
+            id: `rwd_dev_${Date.now()}_${i}`,
+            milestone: m,
+            triggeredAt: Date.now() + i * 100,
+          }))
+        } else if (scenario === 'novice') {
+          pendingRewards = [{
+            id: `rwd_dev_${Date.now()}_0`,
+            milestone: REWARD_MILESTONES[0],
+            triggeredAt: Date.now(),
+          }]
+        }
+
+        // 境界提升检测（realm_jump 场景必触发）
+        let pendingRealmUps: RealmUpEvent[] = []
+        const beforeRealm = getRealmBySec(get().stats.totalFocusSec)
+        const afterRealm = getRealmBySec(stats.totalFocusSec)
+        if (afterRealm.id > beforeRealm.id) {
+          pendingRealmUps = [{
+            id: `rup_dev_${Date.now()}`,
+            realmId: afterRealm.id,
+            fromRealmId: beforeRealm.id,
+            triggeredAt: Date.now(),
+          }]
+        }
+
+        set({
+          status: 'idle',
+          elapsedSec: 0,
+          sessionStartAt: null,
+          lastSession: null,
+          sessionTriggered: [],
+          stats,
+          history,
+          pendingRewards,
+          pendingRealmUps,
+        })
+
+        return {
+          scenario,
+          stats,
+          newlyUnlockedBadges: newlyUnlocked,
+          totalBadges: stats.unlockedBadges.length,
+          queuedRewards: pendingRewards.length,
+        }
+      },
+
+      devEnqueueAllRewards: () => {
+        const evts: RewardEvent[] = REWARD_MILESTONES.map((m, i) => ({
+          id: `rwd_dev_manual_${Date.now()}_${i}`,
+          milestone: m,
+          triggeredAt: Date.now() + i * 100,
+        }))
+        set({ pendingRewards: [...get().pendingRewards, ...evts] })
+      },
     }),
     {
       name: 'liuxin-focus-v1',
       storage: createJSONStorage(() => localStorage),
-      // 只持久化统计与历史，运行时状态每次重置
+      // 持久化：统计 + 历史 + 偏好 + 目标时长
       partialize: (s) => ({
         stats: s.stats,
         history: s.history,
         targetSec: s.targetSec,
+        prefs: s.prefs,
       }),
     }
   )
