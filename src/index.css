@@ -192,6 +192,44 @@ button {
   transform: translateZ(0);
 }
 
+/* —————— 圆形按钮涟漪扩散 —————— */
+@keyframes liuxinRipple {
+  0% {
+    transform: scale(0);
+    opacity: 0.4;
+  }
+  100% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+.liuxin-ripple {
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.5) 0%, transparent 60%);
+}
+.liuxin-ripple::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.6) 0%, transparent 60%);
+  transform: scale(0);
+  opacity: 0;
+}
+button:active .liuxin-ripple::before {
+  animation: liuxinRipple 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 移动端：禁用 hover 涟漪，只保留 active */
+@media (hover: none) and (pointer: coarse) {
+  .liuxin-ripple::before {
+    display: none;
+  }
+  button:active .liuxin-ripple::before {
+    display: block;
+    animation: liuxinRipple 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
 /* 圆环数字辉光呼吸（运行时） */
 @keyframes liuxinRingTextBreath {
   0%, 100% {

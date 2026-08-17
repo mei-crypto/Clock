@@ -122,15 +122,36 @@ function FocusTimerBase() {
             >
               <TimeSetter />
 
-              {/* 开始按钮 */}
-              <motion.button
-                type="button"
-                onClick={() => startSession(targetSec)}
-                className="w-full max-w-[280px] h-[56px] rounded-[20px] bg-accent-blue text-white text-[15px] font-medium tracking-wide shadow-[0_8px_24px_-12px_rgba(10,132,255,0.6)] active:scale-[0.98] transition-transform"
-                whileHover={{ backgroundColor: '#1e8fff' }}
-              >
-                开始专注
-              </motion.button>
+              {/* 开始按钮 — 正圆形 + 涟漪扩散反馈 */}
+              <div className="flex flex-col items-center gap-2">
+                <motion.button
+                  type="button"
+                  onClick={() => startSession(targetSec)}
+                  className="relative w-[72px] h-[72px] rounded-full bg-accent-blue text-white overflow-hidden shadow-[0_12px_36px_-12px_rgba(10,132,255,0.7)] active:scale-95 transition-transform"
+                  whileHover={{ scale: 1.04 }}
+                  whileTap={{ scale: 0.95 }}
+                  aria-label="开始专注"
+                >
+                  {/* 内部播放图标 */}
+                  <svg
+                    width="22"
+                    height="22"
+                    viewBox="0 0 22 22"
+                    fill="none"
+                    className="relative z-10 mx-auto"
+                  >
+                    <path
+                      d="M6 4 L18 11 L6 18 Z"
+                      fill="white"
+                    />
+                  </svg>
+                  {/* 点击涟漪层 */}
+                  <span className="liuxin-ripple absolute inset-0 rounded-full pointer-events-none" />
+                </motion.button>
+                <span className="text-[12px] text-text-tertiary tracking-[0.3em]">
+                  开始专注
+                </span>
+              </div>
 
               {/* 重置 */}
               <button

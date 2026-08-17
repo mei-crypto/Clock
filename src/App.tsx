@@ -7,6 +7,7 @@ import RealmUpOverlay from './components/RealmUpOverlay'
 import RealmIndicator from './components/RealmIndicator'
 import BadgePanel from './components/BadgePanel'
 import DevTestPanel from './components/DevTestPanel'
+import CompletionRitual from './components/CompletionRitual'
 import { useFocusStore } from './store/focusStore'
 
 export default function App() {
@@ -14,7 +15,14 @@ export default function App() {
   const [showDev, setShowDev] = useState(false)
   const status = useFocusStore((s) => s.status)
   const elapsedSec = useFocusStore((s) => s.elapsedSec)
+  const targetSec = useFocusStore((s) => s.targetSec)
   const unlockedCount = useFocusStore((s) => s.stats.unlockedBadges.length)
+
+  // 计算进度，用于背景光晕扩张隐喻
+  const progress =
+    targetSec > 0
+      ? Math.min(1, elapsedSec / targetSec)
+      : (elapsedSec % (25 * 60)) / (25 * 60)
 
   // —— 开发面板入口：长按 logo 1.5s ——
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -57,7 +65,7 @@ export default function App() {
 
   return (
     <div className="relative w-full h-full min-h-screen flex flex-col">
-      <ImmersiveBackground running={status === 'running'} />
+      <ImmersiveBackground running={status === 'running'} progress={progress} />
 
       {/* 顶部导航栏 */}
       <header className="safe-top px-6 pt-4 pb-2 flex items-center justify-between relative z-10">
@@ -137,6 +145,9 @@ export default function App() {
 
       {/* 奖励 */}
       <RewardOverlay />
+
+      {/* 完成仪式 —— 发光对勾 + 叮声 + 统计 */}
+      <CompletionRitual />
 
       {/* 境界提升 */}
       <RealmUpOverlay />
