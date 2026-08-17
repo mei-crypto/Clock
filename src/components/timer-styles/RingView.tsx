@@ -32,7 +32,7 @@ function RingView({ progress, running, paused, centerText, subtitle, onClick }: 
 
         {/* 外层呼吸光环 - 用 SVG 原生 animate 避免 transform-origin 问题 */}
         {running && (
-          <circle cx="170" cy="170" r={breathR} fill="none" stroke={stroke} strokeWidth="1">
+          <circle className="liuxin-mobile-breath-hidden" cx="170" cy="170" r={breathR} fill="none" stroke={stroke} strokeWidth="1">
             <animate
               attributeName="r"
               values={`${breathR - 4};${breathR + 8};${breathR - 4}`}

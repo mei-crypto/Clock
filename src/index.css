@@ -74,6 +74,34 @@ button {
 
 /* —————— 背景流态光晕动画（纯 CSS，GPU 加速）—————— */
 
+/* 桌面端专属：多层流态光晕 */
+.liuxin-desktop-only {
+  display: block;
+}
+.liuxin-mobile-only {
+  display: none;
+}
+
+/* 移动端：用 hover:none 检测触摸设备，切换到轻量版背景 */
+@media (hover: none) and (pointer: coarse) {
+  .liuxin-desktop-only {
+    display: none !important;
+  }
+  .liuxin-mobile-only {
+    display: block !important;
+  }
+}
+
+/* 兼容：小屏幕（<=768px）也强制走移动端优化 */
+@media (max-width: 768px) {
+  .liuxin-desktop-only {
+    display: none !important;
+  }
+  .liuxin-mobile-only {
+    display: block !important;
+  }
+}
+
 /* 主光晕：中央，慢呼吸 + 漂移 */
 @keyframes liuxinFluidMain {
   0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.7; }
@@ -153,7 +181,7 @@ button {
   }
 }
 
-/* 全局性能：所有动画走 transform/opacity，避免重排 */
+/* 全局性能：桌面端所有动画走 transform/opacity */
 .liuxin-fluid-main,
 .liuxin-fluid-tl,
 .liuxin-fluid-br,
@@ -161,6 +189,7 @@ button {
 .liuxin-fluid-gold {
   backface-visibility: hidden;
   perspective: 1000px;
+  transform: translateZ(0);
 }
 
 /* 圆环数字辉光呼吸（运行时） */
@@ -184,5 +213,68 @@ button {
   .liuxin-ring-text-breath {
     animation: none;
     text-shadow: 0 0 24px rgba(10, 132, 255, 0.25);
+  }
+}
+
+/* —————— 移动端优化：禁用 SVG SMIL 动画（防闪烁） —————— */
+@media (hover: none) and (pointer: coarse) {
+  /* 圆环：移除 SVG animate 呼吸环，改用 CSS box-shadow 静态发光 */
+  .liuxin-mobile-breath-hidden {
+    display: none !important;
+  }
+  /* 圆环数字：改用静态 text-shadow，不做动画 */
+  .liuxin-ring-text-breath {
+    animation: none !important;
+    text-shadow:
+      0 0 24px rgba(10, 132, 255, 0.28),
+      0 0 50px rgba(10, 132, 255, 0.12) !important;
+  }
+  /* 月相：禁用 SVG animate */
+  .liuxin-moon-breath-hidden {
+    display: none !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .liuxin-mobile-breath-hidden {
+    display: none !important;
+  }
+  .liuxin-ring-text-breath {
+    animation: none !important;
+    text-shadow:
+      0 0 24px rgba(10, 132, 255, 0.28),
+      0 0 50px rgba(10, 132, 255, 0.12) !important;
+  }
+  .liuxin-moon-breath-hidden {
+    display: none !important;
+  }
+}
+
+/* —————— 移动端触摸优化 —————— */
+@media (hover: none) and (pointer: coarse) {
+  html {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    overscroll-behavior: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  /* 禁止文本选中（防长按弹出菜单） */
+  * {
+    -webkit-user-select: none !important;
+    user-select: none !important;
+  }
+  /* 禁用 backdrop-filter（移动端性能杀手） */
+  .backdrop-blur-xl,
+  .backdrop-blur,
+  [class*="backdrop-blur"] {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: rgba(255, 255, 255, 0.04) !important;
+  }
+  /* 减少阴影深度 */
+  .shadow-ring {
+    box-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.4) !important;
   }
 }

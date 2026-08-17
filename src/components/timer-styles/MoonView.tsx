@@ -109,6 +109,7 @@ function MoonView({ progress, running, paused, centerText, subtitle, onClick }: 
         {/* 运行时的呼吸光环 - 用 SVG 原生 animate 避免 transform-origin 问题 */}
         {running && (
           <circle
+            className="liuxin-moon-breath-hidden"
             cx={cx}
             cy={cy}
             r={R + 8}
