@@ -62,9 +62,9 @@ export default function App() {
       {/* 顶部导航栏 */}
       <header className="safe-top px-6 pt-4 pb-2 flex items-center justify-between relative z-10">
         <div className="flex items-center gap-2.5">
-          {/* 极简 logo — 圆点 + 产品名（长按 1.5s 打开开发面板） */}
+          {/* 精致 logo — 流体水滴图标 + 产品名（长按 1.5s 打开开发面板） */}
           <div
-            className="relative w-8 h-8 flex items-center justify-center cursor-pointer"
+            className="relative w-9 h-9 flex items-center justify-center cursor-pointer"
             onMouseDown={handleLogoDown}
             onMouseUp={handleLogoUp}
             onMouseLeave={handleLogoUp}
@@ -72,22 +72,36 @@ export default function App() {
             onTouchEnd={handleLogoUp}
             title="长按 1.5s 打开测试面板"
           >
-            <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+            <svg width="34" height="34" viewBox="0 0 34 34" fill="none">
               <defs>
-                <linearGradient id="dotLogo" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stopColor="#0a84ff" />
-                  <stop offset="100%" stopColor="#409cff" />
+                <linearGradient id="logoFluid" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor="#5cb0ff" />
+                  <stop offset="100%" stopColor="#0a84ff" />
+                </linearGradient>
+                <linearGradient id="logoFluidGold" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor="#e8cb9c" />
+                  <stop offset="100%" stopColor="#d4b27a" />
                 </linearGradient>
               </defs>
-              <circle cx="14" cy="14" r="7" fill="url(#dotLogo)" />
-              <circle cx="14" cy="14" r="11" fill="none" stroke="rgba(10,132,255,0.2)" strokeWidth="1" />
+              {/* 外环：细线 */}
+              <circle cx="17" cy="17" r="15" fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="0.8" />
+              {/* 流体水滴：上尖下圆的优雅形状 */}
+              <path
+                d="M17 6 C 17 6 8 15 8 21 C 8 26 12 29.5 17 29.5 C 22 29.5 26 26 26 21 C 26 15 17 6 17 6 Z"
+                fill="url(#logoFluid)"
+              />
+              {/* 水滴高光 */}
+              <ellipse cx="14" cy="19" rx="2.2" ry="3.5" fill="rgba(255,255,255,0.35)" />
             </svg>
           </div>
-          <div>
-            <h1 className="font-display text-[17px] font-semibold text-text-primary tracking-tight leading-none">
+          {/* 产品名：汉字 + 拼音紧凑组合 */}
+          <div className="flex flex-col leading-none">
+            <h1 className="font-display text-[18px] font-medium text-text-primary tracking-[0.04em]">
               流心
             </h1>
-            <p className="text-[10px] text-text-tertiary tracking-[0.25em] mt-1">LIU XIN</p>
+            <span className="text-[9.5px] text-text-quaternary tracking-[0.35em] uppercase mt-1">
+              Liuxin
+            </span>
           </div>
         </div>
 

@@ -21,6 +21,7 @@ export default {
           primary: '#f2f4f7',
           secondary: '#a1a6b1',
           tertiary: '#5f6470',
+          quaternary: '#3a3e47',
         },
       },
       fontFamily: {
