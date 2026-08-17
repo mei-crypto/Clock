@@ -1,6 +1,0 @@
-# Cloudflare Pages 配置 - 流心专注钟
-# 详见 https://developers.cloudflare.com/pages/
-
-name = "liuxin-focus"
-compatibility_date = "2026-08-17"
-pages_build_output_dir = "dist"
