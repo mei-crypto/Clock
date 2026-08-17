@@ -1,15 +1,17 @@
 import { memo } from 'react'
 import type { TimerViewProps } from './types'
+import { useThemeColors } from '../../hooks/useThemeColors'
 
 /** 圆环样式 —— Apple Watch 风（默认）+ 丝滑呼吸光环 */
 function RingView({ progress, running, paused, centerText, subtitle, onClick }: TimerViewProps) {
+  const theme = useThemeColors()
   const clamped = Math.max(0, Math.min(1, progress))
   const innerR = 148
   const outerR = 164
   const breathR = 176
   const circumference = 2 * Math.PI * innerR
   const reached = clamped >= 0.95
-  const stroke = reached ? '#d4b27a' : '#0a84ff'
+  const stroke = reached ? theme.gold : theme.primary
 
   return (
     <button
@@ -21,11 +23,11 @@ function RingView({ progress, running, paused, centerText, subtitle, onClick }: 
       <svg width="340" height="340" viewBox="0 0 340 340" className="absolute pointer-events-none">
         <defs>
           <linearGradient id="ringProgress" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#0a84ff" />
-            <stop offset="100%" stopColor="#409cff" />
+            <stop offset="0%" stopColor={theme.primary} />
+            <stop offset="100%" stopColor={theme.primaryLight} />
           </linearGradient>
           <linearGradient id="ringProgressGold" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#d4b27a" />
+            <stop offset="0%" stopColor={theme.gold} />
             <stop offset="100%" stopColor="#e8cb9c" />
           </linearGradient>
         </defs>
@@ -92,28 +94,29 @@ function RingView({ progress, running, paused, centerText, subtitle, onClick }: 
         )}
       </svg>
 
-      <div className="relative flex flex-col items-center">
-        <span
-          className={`font-display text-[64px] font-light leading-none tabular-nums tracking-tight text-text-primary ${
-            running ? 'liuxin-ring-text-breath' : ''
-          }`}
-          style={{
-            letterSpacing: '-0.02em',
-            color: stroke,
-            transition: 'color 0.5s ease',
-          }}
-        >
-          {centerText}
-        </span>
-        <span
-          className="mt-4 text-[13px] tracking-[0.32em] uppercase transition-colors duration-500"
-          style={{
-            color: paused ? '#d4b27a' : running ? '#0a84ff' : '#5f6470',
-          }}
-        >
-          {subtitle}
-        </span>
-      </div>
+      {/* 中央数字 —— 绝对定位严格居中（对齐 SVG 圆心），不受 subtitle 高度影响 */}
+      <span
+        className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 font-display text-[64px] font-light leading-none tabular-nums tracking-tight text-text-primary ${
+          running ? 'liuxin-ring-text-breath' : ''
+        }`}
+        style={{
+          letterSpacing: '-0.02em',
+          color: stroke,
+          transition: 'color 0.5s ease',
+        }}
+      >
+        {centerText}
+      </span>
+
+      {/* 副标题 —— 绝对定位放在圆心下方固定位置 */}
+      <span
+        className="absolute top-1/2 left-1/2 mt-[48px] -translate-x-1/2 text-[13px] tracking-[0.32em] uppercase transition-colors duration-500 whitespace-nowrap"
+        style={{
+          color: paused ? theme.gold : running ? theme.primary : '#5f6470',
+        }}
+      >
+        {subtitle}
+      </span>
     </button>
   )
 }

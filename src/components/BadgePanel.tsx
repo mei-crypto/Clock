@@ -122,7 +122,6 @@ export default function BadgePanel({ onClose }: { onClose: () => void }) {
   const stats = useFocusStore((s) => s.stats)
   const unlockedSet = new Set(stats.unlockedBadges)
   const unlockedCount = BADGES.filter((b) => unlockedSet.has(b.id)).length
-  const progressPct = (unlockedCount / BADGES.length) * 100
 
   // 按稀有度分组
   const grouped: Record<Badge['rarity'], Badge[]> = {
@@ -173,25 +172,6 @@ export default function BadgePanel({ onClose }: { onClose: () => void }) {
             >
               ✕
             </button>
-          </div>
-
-          {/* 总进度条 */}
-          <div className="mt-5">
-            <div className="flex items-center justify-between text-[11px] text-text-tertiary mb-1.5">
-              <span>收集进度</span>
-              <span className="tabular-nums">{progressPct.toFixed(0)}%</span>
-            </div>
-            <div className="h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
-              <motion.div
-                className="h-full rounded-full"
-                style={{
-                  background: 'linear-gradient(90deg, #0a84ff, #d4b27a)',
-                }}
-                initial={{ width: 0 }}
-                animate={{ width: `${progressPct}%` }}
-                transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-              />
-            </div>
           </div>
 
           {/* 统计摘要 */}

@@ -1,5 +1,6 @@
 import { memo } from 'react'
 import type { TimerViewProps } from './types'
+import { useThemeColors } from '../../hooks/useThemeColors'
 
 /**
  * 月相样式 —— 月亮从新月（全暗）渐变到满月（全亮）
@@ -14,9 +15,10 @@ import type { TimerViewProps } from './types'
  *  - p=1  : 满月
  */
 function MoonView({ progress, running, paused, centerText, subtitle, onClick }: TimerViewProps) {
+  const theme = useThemeColors()
   const clamped = Math.max(0, Math.min(1, progress))
   const reached = clamped >= 0.95
-  const accent = reached ? '#d4b27a' : '#0a84ff'
+  const accent = reached ? theme.gold : theme.primary
 
   // 月亮几何参数
   const R = 90
@@ -165,7 +167,7 @@ function MoonView({ progress, running, paused, centerText, subtitle, onClick }: 
         </span>
         <span
           className="mt-3 text-[12px] tracking-[0.32em] uppercase transition-colors duration-500"
-          style={{ color: paused ? '#d4b27a' : running ? accent : '#5f6470' }}
+          style={{ color: paused ? theme.gold : running ? accent : '#5f6470' }}
         >
           {subtitle}
         </span>

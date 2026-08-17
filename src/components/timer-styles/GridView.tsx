@@ -1,11 +1,13 @@
 import { memo } from 'react'
 import type { TimerViewProps } from './types'
+import { useThemeColors } from '../../hooks/useThemeColors'
 
 /** 网格样式 —— 60 格点阵（每格代表 1 分钟，假设 60 分钟为满） */
 function GridView({ progress, running, paused, centerText, subtitle, onClick }: TimerViewProps) {
+  const theme = useThemeColors()
   const clamped = Math.max(0, Math.min(1, progress))
   const reached = clamped >= 0.95
-  const accent = reached ? '#d4b27a' : '#0a84ff'
+  const accent = reached ? theme.gold : theme.primary
 
   // 6 行 × 10 列 = 60 格
   const COLS = 10
@@ -73,7 +75,7 @@ function GridView({ progress, running, paused, centerText, subtitle, onClick }: 
         </span>
         <span
           className="mt-3 text-[12px] tracking-[0.32em] uppercase transition-colors duration-500"
-          style={{ color: paused ? '#d4b27a' : running ? '#0a84ff' : '#5f6470' }}
+          style={{ color: paused ? theme.gold : running ? theme.primary : '#5f6470' }}
         >
           {subtitle}
         </span>

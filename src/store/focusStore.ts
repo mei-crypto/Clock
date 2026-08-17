@@ -11,6 +11,7 @@ import type {
 } from '../types'
 import { BADGES, REWARD_MILESTONES } from '../data/badges'
 import { getRealmBySec, REALMS as REALMS_LIST, type Realm } from '../data/realms'
+import { pickQuote, type Quote } from '../data/quotes'
 
 /** 开发测试场景 */
 export type DevScenario =
@@ -62,6 +63,9 @@ function defaultPrefs(): UserPreferences {
   return {
     timerStyle: 'ring',
     lastCustomMinutes: 25,
+    colorTheme: 'azure',
+    soundEnabled: true,
+    reducedMotion: false,
   }
 }
 
@@ -72,8 +76,14 @@ interface FocusStore {
   elapsedSec: number
   /** 当前会话目标秒数（0 = 正计时模式） */
   targetSec: number
-  /** 会话开始时间戳 */
+  /** 会话开始时间戳（墙钟，用于后台节流校准） */
   sessionStartAt: number | null
+  /** 暂停时刻时间戳（运行时） */
+  pausedAt: number | null
+  /** 本会话累计暂停毫秒数（用于校准真实专注时长） */
+  pausedDurationMs: number
+  /** 当前会话的名言（开始时按主题随机挑选） */
+  currentQuote: Quote | null
   /** 最近一次完成的会话 */
   lastSession: FocusSession | null
   /** 待播放的奖励事件队列 */
@@ -121,8 +131,16 @@ interface FocusStore {
   setTimerStyle: (style: TimerStyle) => void
   /** 更新最近使用的自定义分钟数 */
   setLastCustomMinutes: (min: number) => void
+  /** 更新配色主题（idle 状态下会顺带刷新当前名言以匹配新主题调性） */
+  setColorTheme: (theme: import('../types').ColorTheme) => void
+  /** 切换声音开关 */
+  setSoundEnabled: (enabled: boolean) => void
+  /** 切换减少动画 */
+  setReducedMotion: (reduced: boolean) => void
   /** 获取当前境界（基于 stats.totalFocusSec） */
   getCurrentRealm: () => Realm
+  /** 重新挑选一条当前主题的名言（仅 idle 状态生效，避免专注中打断） */
+  refreshQuote: () => void
 
   // —— 开发测试 ——
   /** 注入模拟统计场景，返回结算报告 */
@@ -147,6 +165,9 @@ export const useFocusStore = create<FocusStore>()(
       elapsedSec: 0,
       targetSec: 25 * 60,
       sessionStartAt: null,
+      pausedAt: null,
+      pausedDurationMs: 0,
+      currentQuote: null,
       lastSession: null,
       pendingRewards: [],
       pendingRealmUps: [],
@@ -157,23 +178,33 @@ export const useFocusStore = create<FocusStore>()(
 
       startSession: (targetSec) => {
         if (get().status !== 'idle') return
+        // 若 idle 时没有名言（首次启动），挑一句；否则保留当前名言，整段会话不变
+        const quote = get().currentQuote ?? pickQuote(get().prefs.colorTheme)
         set({
           status: 'running',
           elapsedSec: 0,
           targetSec,
           sessionStartAt: Date.now(),
+          pausedAt: null,
+          pausedDurationMs: 0,
+          currentQuote: quote,
           sessionTriggered: [],
         })
       },
 
       tick: () => {
         const state = get()
-        if (state.status !== 'running') return []
+        if (state.status !== 'running' || !state.sessionStartAt) return []
 
-        const newElapsed = state.elapsedSec + 1
+        // 基于墙钟校准 elapsedSec —— 防止后台 setInterval 被节流导致少累加
+        const now = Date.now()
+        const realElapsedMs = now - state.sessionStartAt - state.pausedDurationMs
+        const realElapsed = Math.max(0, Math.floor(realElapsedMs / 1000))
+        // 取较大值：正常情况 realElapsed === elapsedSec + 1；后台回来时 realElapsed 会跳跃
+        const newElapsed = Math.max(state.elapsedSec + 1, realElapsed)
         const newRewards: RewardEvent[] = []
 
-        // 检查里程碑触发
+        // 检查里程碑触发（跳跃时也能正确触发所有跨过的阈值）
         for (const m of REWARD_MILESTONES) {
           if (newElapsed >= m.thresholdSec && !state.sessionTriggered.includes(m.thresholdSec)) {
             const evt: RewardEvent = {
@@ -207,11 +238,20 @@ export const useFocusStore = create<FocusStore>()(
       },
 
       pause: () => {
-        if (get().status === 'running') set({ status: 'paused' })
+        if (get().status === 'running') {
+          set({ status: 'paused', pausedAt: Date.now() })
+        }
       },
 
       resume: () => {
-        if (get().status === 'paused') set({ status: 'running' })
+        const state = get()
+        if (state.status !== 'paused') return
+        const addMs = state.pausedAt ? Date.now() - state.pausedAt : 0
+        set({
+          status: 'running',
+          pausedAt: null,
+          pausedDurationMs: state.pausedDurationMs + addMs,
+        })
       },
 
       finish: () => {
@@ -279,8 +319,12 @@ export const useFocusStore = create<FocusStore>()(
           status: 'idle',
           lastSession: session,
           sessionStartAt: null,
+          pausedAt: null,
+          pausedDurationMs: 0,
           elapsedSec: 0,
           sessionTriggered: [],
+          // 为下次专注准备一句新名言
+          currentQuote: pickQuote(state.prefs.colorTheme),
           stats,
           history: [session, ...state.history].slice(0, 200),
           pendingRealmUps: [...state.pendingRealmUps, ...newRealmUps],
@@ -332,8 +376,12 @@ export const useFocusStore = create<FocusStore>()(
           status: 'idle',
           lastSession: session,
           sessionStartAt: null,
+          pausedAt: null,
+          pausedDurationMs: 0,
           elapsedSec: 0,
           sessionTriggered: [],
+          // 为下次专注准备一句新名言
+          currentQuote: pickQuote(state.prefs.colorTheme),
           stats,
           history: session ? [session, ...state.history].slice(0, 200) : state.history,
           pendingRealmUps: [...state.pendingRealmUps, ...newRealmUps],
@@ -344,7 +392,7 @@ export const useFocusStore = create<FocusStore>()(
 
       reset: () => {
         if (get().status !== 'idle') return
-        set({ elapsedSec: 0, targetSec: 25 * 60, sessionTriggered: [] })
+        set({ elapsedSec: 0, targetSec: 25 * 60, sessionTriggered: [], pausedAt: null, pausedDurationMs: 0 })
       },
 
       consumeReward: () => {
@@ -376,6 +424,8 @@ export const useFocusStore = create<FocusStore>()(
           elapsedSec: 0,
           targetSec: 25 * 60,
           sessionStartAt: null,
+          pausedAt: null,
+          pausedDurationMs: 0,
           lastSession: null,
           pendingRewards: [],
           pendingRealmUps: [],
@@ -400,13 +450,37 @@ export const useFocusStore = create<FocusStore>()(
       },
 
       setLastCustomMinutes: (min) => {
-        const safe = Math.max(1, Math.min(180, Math.floor(min)))
-        set({ prefs: { ...get().prefs, lastCustomMinutes: safe } })
-      },
+    const safe = Math.max(1, Math.min(180, Math.floor(min)))
+    set({ prefs: { ...get().prefs, lastCustomMinutes: safe } })
+  },
 
-      getCurrentRealm: () => {
-        return getRealmBySec(get().stats.totalFocusSec)
-      },
+  setColorTheme: (theme) => {
+    const state = get()
+    const patch: Partial<FocusStore> = { prefs: { ...state.prefs, colorTheme: theme } }
+    // idle 状态下顺带换一条匹配新主题调性的名言
+    if (state.status === 'idle') {
+      patch.currentQuote = pickQuote(theme)
+    }
+    set(patch)
+  },
+
+  refreshQuote: () => {
+    const state = get()
+    if (state.status !== 'idle') return
+    set({ currentQuote: pickQuote(state.prefs.colorTheme) })
+  },
+
+  setSoundEnabled: (enabled) => {
+    set({ prefs: { ...get().prefs, soundEnabled: enabled } })
+  },
+
+  setReducedMotion: (reduced) => {
+    set({ prefs: { ...get().prefs, reducedMotion: reduced } })
+  },
+
+  getCurrentRealm: () => {
+    return getRealmBySec(get().stats.totalFocusSec)
+  },
 
       // —————— 开发测试实现 ——————
 

@@ -1,12 +1,14 @@
 import { memo } from 'react'
 import type { TimerViewProps } from './types'
+import { useThemeColors } from '../../hooks/useThemeColors'
 
 /** 数字样式 —— 巨字渐变填充 + 多层柔光 + 流光进度条 */
 function DigitView({ progress, running, paused, centerText, subtitle, onClick }: TimerViewProps) {
+  const theme = useThemeColors()
   const clamped = Math.max(0, Math.min(1, progress))
   const reached = clamped >= 0.95
-  const accent = reached ? '#d4b27a' : '#0a84ff'
-  const accentSoft = reached ? 'rgba(212,178,122,0.5)' : 'rgba(10,132,255,0.5)'
+  const accent = reached ? theme.gold : theme.primary
+  const accentSoft = `${accent}80`
 
   // 流光位置（0-100%）
   const shimmerX = (Date.now() / 30) % 200 - 50
@@ -89,16 +91,17 @@ function DigitView({ progress, running, paused, centerText, subtitle, onClick }:
         >
           {centerText}
         </span>
-
-        <span
-          className="relative mt-8 text-[13px] tracking-[0.4em] uppercase transition-colors duration-500"
-          style={{
-            color: paused ? '#d4b27a' : running ? accent : '#5f6470',
-          }}
-        >
-          {subtitle}
-        </span>
       </div>
+
+      {/* 副标题 —— 绝对定位放在圆心下方，不影响数字居中 */}
+      <span
+        className="absolute top-1/2 left-1/2 mt-[92px] -translate-x-1/2 text-[13px] tracking-[0.4em] uppercase transition-colors duration-500 whitespace-nowrap"
+        style={{
+          color: paused ? theme.gold : running ? accent : '#5f6470',
+        }}
+      >
+        {subtitle}
+      </span>
 
       {/* 底部刻度组（5 个圆点 + 进度填充） */}
       <div className="absolute bottom-10 left-1/2 -translate-x-1/2 flex items-center gap-1.5">

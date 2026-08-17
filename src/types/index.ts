@@ -88,10 +88,19 @@ export interface RealmUpEvent {
 /** 计时器样式枚举 */
 export type TimerStyle = 'ring' | 'digit' | 'moon' | 'grid'
 
+/** 配色主题枚举 */
+export type ColorTheme = 'azure' | 'violet' | 'emerald' | 'amber' | 'rose'
+
 /** 用户偏好（持久化） */
 export interface UserPreferences {
   /** 计时器样式 */
   timerStyle: TimerStyle
   /** 最近使用的目标分钟数（用于自定义输入默认值） */
   lastCustomMinutes: number
+  /** 配色主题 */
+  colorTheme: ColorTheme
+  /** 是否开启完成音效 */
+  soundEnabled: boolean
+  /** 是否减少动画（弱化背景流动与呼吸） */
+  reducedMotion: boolean
 }

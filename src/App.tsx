@@ -4,15 +4,23 @@ import ImmersiveBackground from './components/ImmersiveBackground'
 import FocusTimer from './components/FocusTimer'
 import RewardOverlay from './components/RewardOverlay'
 import RealmUpOverlay from './components/RealmUpOverlay'
-import RealmIndicator from './components/RealmIndicator'
+import TopActionCluster from './components/TopActionCluster'
 import BadgePanel from './components/BadgePanel'
 import DevTestPanel from './components/DevTestPanel'
+import SettingsPanel from './components/SettingsPanel'
 import CompletionRitual from './components/CompletionRitual'
 import { useFocusStore } from './store/focusStore'
+import { useTheme } from './hooks/useTheme'
+import { useThemeColors } from './hooks/useThemeColors'
 
 export default function App() {
+  // 注入主题 CSS 变量 + 处理 reduced-motion 属性
+  useTheme()
+  const theme = useThemeColors()
+
   const [showBadges, setShowBadges] = useState(false)
   const [showDev, setShowDev] = useState(false)
+  const [showSettings, setShowSettings] = useState(false)
   const status = useFocusStore((s) => s.status)
   const elapsedSec = useFocusStore((s) => s.elapsedSec)
   const targetSec = useFocusStore((s) => s.targetSec)
@@ -23,6 +31,14 @@ export default function App() {
     targetSec > 0
       ? Math.min(1, elapsedSec / targetSec)
       : (elapsedSec % (25 * 60)) / (25 * 60)
+
+  // 应用启动时若没有名言，挑一句（用于 idle 状态展示）
+  useEffect(() => {
+    const { status, currentQuote, refreshQuote } = useFocusStore.getState()
+    if (status === 'idle' && !currentQuote) {
+      refreshQuote()
+    }
+  }, [])
 
   // —— 开发面板入口：长按 logo 1.5s ——
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -83,12 +99,12 @@ export default function App() {
             <svg width="34" height="34" viewBox="0 0 34 34" fill="none">
               <defs>
                 <linearGradient id="logoFluid" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stopColor="#5cb0ff" />
-                  <stop offset="100%" stopColor="#0a84ff" />
+                  <stop offset="0%" stopColor={theme.primaryLight} />
+                  <stop offset="100%" stopColor={theme.primary} />
                 </linearGradient>
                 <linearGradient id="logoFluidGold" x1="0" y1="0" x2="1" y2="1">
                   <stop offset="0%" stopColor="#e8cb9c" />
-                  <stop offset="100%" stopColor="#d4b27a" />
+                  <stop offset="100%" stopColor={theme.gold} />
                 </linearGradient>
               </defs>
               {/* 外环：细线 */}
@@ -113,22 +129,12 @@ export default function App() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          {/* 境界指示器 */}
-          <RealmIndicator />
-
-          {/* 成就按钮 */}
-          <button
-            type="button"
-            onClick={() => setShowBadges(true)}
-            className="flex items-center gap-1.5 h-10 px-3.5 rounded-full bg-white/[0.04] border border-white/[0.06] hover:bg-white/[0.07] transition-colors active:scale-[0.98]"
-          >
-            <span className="text-text-primary font-medium tabular-nums text-[13.5px]">
-              {unlockedCount}
-            </span>
-            <span className="text-text-tertiary text-[12px]">成就</span>
-          </button>
-        </div>
+        {/* 右上角折叠菜单 —— 点一下展开境界/成就/设置 */}
+        <TopActionCluster
+          unlockedCount={unlockedCount}
+          onShowBadges={() => setShowBadges(true)}
+          onShowSettings={() => setShowSettings(true)}
+        />
       </header>
 
       {/* 主区 */}
@@ -139,7 +145,7 @@ export default function App() {
       {/* 底部签名 */}
       <footer className="safe-bottom px-6 pb-5 pt-2 text-center relative z-10">
         <p className="text-[10.5px] text-text-tertiary/70 tracking-[0.28em]">
-          by ZhangFan
+          流心 · Crafted by ZhangFan
         </p>
       </footer>
 
@@ -160,6 +166,11 @@ export default function App() {
       {/* 开发测试面板 */}
       <AnimatePresence>
         {showDev && <DevTestPanel onClose={() => setShowDev(false)} />}
+      </AnimatePresence>
+
+      {/* 设置面板 */}
+      <AnimatePresence>
+        {showSettings && <SettingsPanel onClose={() => setShowSettings(false)} />}
       </AnimatePresence>
     </div>
   )

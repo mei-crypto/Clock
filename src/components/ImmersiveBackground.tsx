@@ -1,11 +1,13 @@
 /** 沉浸式背景
  *  - 桌面端：多层玻璃流态光晕，主光晕随进度扩张锐化
  *  - 移动端：纯静态径向渐变
- *  - 时间感知色温：早晨暖橙 / 夜晚冰蓝 / 默认苹果蓝
+ *  - 时间感知色温：早晨暖橙 / 夜晚冰蓝 / 白天跟随主题色
  */
+import { useThemeColors } from '../hooks/useThemeColors'
+import type { ThemeConfig } from '../data/themes'
 
-/** 根据当前小时返回色温配置 */
-function getTimeOfDay(): {
+/** 根据当前小时返回色温配置；白天（day）使用主题色 */
+function getTimeOfDay(theme: ThemeConfig): {
   primary: string
   primarySoft: string
   secondary: string
@@ -21,12 +23,12 @@ function getTimeOfDay(): {
       label: 'dawn',
     }
   }
-  // 中午 11-17：标准苹果蓝
+  // 中午 11-17：跟随主题色
   if (h >= 11 && h < 17) {
     return {
-      primary: 'rgba(10, 132, 255, 0.18)',
-      primarySoft: 'rgba(10, 132, 255, 0.06)',
-      secondary: 'rgba(64, 156, 255, 0.12)',
+      primary: `rgba(${theme.primaryRgb}, 0.18)`,
+      primarySoft: `rgba(${theme.primaryRgb}, 0.06)`,
+      secondary: `rgba(${theme.secondaryRgb}, 0.12)`,
       label: 'day',
     }
   }
@@ -55,7 +57,8 @@ interface Props {
 }
 
 export default function ImmersiveBackground({ running = false, progress = 0 }: Props) {
-  const tone = getTimeOfDay()
+  const theme = useThemeColors()
+  const tone = getTimeOfDay(theme)
 
   // 进度隐喻：主光晕从最小最模糊扩张到最大最清晰
   // p=0: scale 0.85, blur 40, opacity 0.7

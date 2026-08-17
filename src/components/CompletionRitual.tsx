@@ -1,35 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useFocusStore } from '../store/focusStore'
+import { getTheme } from '../data/themes'
+import { playDing } from '../utils/audio'
+import { useThemeColors } from '../hooks/useThemeColors'
 import type { FocusSession } from '../types'
-
-/** 440Hz 正弦波"叮"声 — 0.2 秒指数衰减 */
-function playDing() {
-  try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
-    const ctx = new AudioCtx()
-    const osc = ctx.createOscillator()
-    const gain = ctx.createGain()
-
-    osc.type = 'sine'
-    osc.frequency.setValueAtTime(440, ctx.currentTime)
-
-    // 0.2s 指数衰减，从 0.25 到 0.001
-    gain.gain.setValueAtTime(0.25, ctx.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.2)
-
-    osc.connect(gain).connect(ctx.destination)
-    osc.start()
-    osc.stop(ctx.currentTime + 0.2)
-
-    // 关闭上下文释放资源
-    osc.onended = () => ctx.close()
-  } catch {
-    // AudioContext 不可用或被浏览器拦截，静默降级
-  }
-}
 
 /** 格式化为 X 分钟 Y 秒 */
 function formatMinutes(sec: number): string {
@@ -43,6 +18,9 @@ function formatMinutes(sec: number): string {
 /** 完成仪式 —— 发光对勾 + 叮声 + 底部统计 */
 export default function CompletionRitual() {
   const lastSession = useFocusStore((s) => s.lastSession)
+  const soundEnabled = useFocusStore((s) => s.prefs.soundEnabled)
+  const colorTheme = useFocusStore((s) => s.prefs.colorTheme)
+  const theme = useThemeColors()
   const [show, setShow] = useState(false)
   const [session, setSession] = useState<FocusSession | null>(null)
   const lastSessionIdRef = useRef<string | null>(null)
@@ -57,10 +35,13 @@ export default function CompletionRitual() {
       lastSessionIdRef.current = lastSession.id
       setSession(lastSession)
       setShow(true)
-      // 延迟一帧再播放声音，避免与渲染争抢主线程
-      requestAnimationFrame(() => playDing())
+      // 仅在开启声音时播放，并使用当前主题的频率
+      if (soundEnabled) {
+        const cfg = getTheme(colorTheme)
+        requestAnimationFrame(() => playDing(cfg.dingFreq))
+      }
     }
-  }, [lastSession])
+  }, [lastSession, soundEnabled, colorTheme])
 
   // 3.5s 后自动关闭
   useEffect(() => {
@@ -92,8 +73,7 @@ export default function CompletionRitual() {
           <motion.div
             className="absolute inset-0 pointer-events-none"
             style={{
-              background:
-                'radial-gradient(ellipse at 50% 50%, rgba(10,132,255,0.08) 0%, transparent 55%)',
+              background: `radial-gradient(ellipse at 50% 50%, rgba(${theme.primaryRgb},0.10) 0%, transparent 55%)`,
             }}
             initial={{ opacity: 0 }}
             animate={{ opacity: [0, 1, 0.6] }}
@@ -102,15 +82,15 @@ export default function CompletionRitual() {
 
           {/* 涟漪扩散环 */}
           <motion.div
-            className="absolute rounded-full border border-accent-blue/30 pointer-events-none"
-            style={{ width: 120, height: 120 }}
+            className="absolute rounded-full border pointer-events-none"
+            style={{ width: 120, height: 120, borderColor: `rgba(${theme.primaryRgb},0.30)` }}
             initial={{ scale: 0.4, opacity: 0 }}
             animate={{ scale: [0.4, 2.4], opacity: [0.6, 0] }}
             transition={{ duration: 1.8, ease: [0.22, 1, 0.36, 1] }}
           />
           <motion.div
-            className="absolute rounded-full border border-accent-blue/20 pointer-events-none"
-            style={{ width: 120, height: 120 }}
+            className="absolute rounded-full border pointer-events-none"
+            style={{ width: 120, height: 120, borderColor: `rgba(${theme.primaryRgb},0.20)` }}
             initial={{ scale: 0.4, opacity: 0 }}
             animate={{ scale: [0.4, 3.2], opacity: [0.4, 0] }}
             transition={{ duration: 2.2, ease: [0.22, 1, 0.36, 1], delay: 0.15 }}
@@ -131,8 +111,8 @@ export default function CompletionRitual() {
             <svg width="120" height="120" viewBox="0 0 120 120" fill="none">
               <defs>
                 <linearGradient id="checkGrad" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stopColor="#5cb0ff" />
-                  <stop offset="100%" stopColor="#0a84ff" />
+                  <stop offset="0%" stopColor={theme.primaryLight} />
+                  <stop offset="100%" stopColor={theme.primary} />
                 </linearGradient>
                 <filter id="checkGlow" x="-50%" y="-50%" width="200%" height="200%">
                   <feGaussianBlur stdDeviation="4" result="blur" />

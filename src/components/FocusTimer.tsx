@@ -1,7 +1,9 @@
 import { useEffect, useRef, memo } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useFocusStore } from '../store/focusStore'
+import { useThemeColors } from '../hooks/useThemeColors'
 import TimeSetter from './TimeSetter'
+import QuoteBlock from './QuoteBlock'
 import RingView from './timer-styles/RingView'
 import DigitView from './timer-styles/DigitView'
 import MoonView from './timer-styles/MoonView'
@@ -36,6 +38,7 @@ function FocusTimerBase() {
   const finish = useFocusStore((s) => s.finish)
   const interrupt = useFocusStore((s) => s.interrupt)
   const reset = useFocusStore((s) => s.reset)
+  const theme = useThemeColors()
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
@@ -47,6 +50,18 @@ function FocusTimerBase() {
       }
     }
   }, [status, tick])
+
+  // 页面回前台时立即校准计时（手机锁屏后 setInterval 被节流，需要墙钟补齐）
+  useEffect(() => {
+    if (!tick) return
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        tick()
+      }
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [tick])
 
   const remaining = Math.max(0, targetSec - elapsedSec)
   const displayText = targetSec > 0 ? formatTime(remaining) : formatTime(elapsedSec)
@@ -122,36 +137,22 @@ function FocusTimerBase() {
             >
               <TimeSetter />
 
-              {/* 开始按钮 — 正圆形 + 涟漪扩散反馈 */}
-              <div className="flex flex-col items-center gap-2">
-                <motion.button
-                  type="button"
-                  onClick={() => startSession(targetSec)}
-                  className="relative w-[72px] h-[72px] rounded-full bg-accent-blue text-white overflow-hidden shadow-[0_12px_36px_-12px_rgba(10,132,255,0.7)] active:scale-95 transition-transform"
-                  whileHover={{ scale: 1.04 }}
-                  whileTap={{ scale: 0.95 }}
-                  aria-label="开始专注"
-                >
-                  {/* 内部播放图标 */}
-                  <svg
-                    width="22"
-                    height="22"
-                    viewBox="0 0 22 22"
-                    fill="none"
-                    className="relative z-10 mx-auto"
-                  >
-                    <path
-                      d="M6 4 L18 11 L6 18 Z"
-                      fill="white"
-                    />
-                  </svg>
-                  {/* 点击涟漪层 */}
-                  <span className="liuxin-ripple absolute inset-0 rounded-full pointer-events-none" />
-                </motion.button>
-                <span className="text-[12px] text-text-tertiary tracking-[0.3em]">
-                  开始专注
-                </span>
-              </div>
+              {/* 名言 —— idle 状态较大字号 */}
+              <QuoteBlock variant="idle" />
+
+              {/* 开始按钮 */}
+              <motion.button
+                type="button"
+                onClick={() => startSession(targetSec)}
+                className="w-full max-w-[280px] h-[56px] rounded-[20px] text-white text-[15px] font-medium tracking-wide active:scale-[0.98] transition-transform"
+                style={{
+                  backgroundColor: theme.primary,
+                  boxShadow: `0 8px 24px -12px rgba(${theme.primaryRgb},0.6)`,
+                }}
+                whileHover={{ backgroundColor: theme.primaryLight }}
+              >
+                开始专注
+              </motion.button>
 
               {/* 重置 */}
               <button
@@ -185,7 +186,12 @@ function FocusTimerBase() {
                   <button
                     type="button"
                     onClick={resume}
-                    className="flex-1 h-12 rounded-[18px] bg-accent-blueDim border border-accent-blue/30 text-accent-blue text-[14px] font-medium transition-colors active:scale-[0.98]"
+                    className="flex-1 h-12 rounded-[18px] border text-[14px] font-medium transition-colors active:scale-[0.98]"
+                    style={{
+                      background: `rgba(${theme.primaryRgb},0.16)`,
+                      borderColor: `rgba(${theme.primaryRgb},0.30)`,
+                      color: theme.primary,
+                    }}
                   >
                     继续
                   </button>
@@ -193,7 +199,12 @@ function FocusTimerBase() {
                 <button
                   type="button"
                   onClick={() => finish()}
-                  className="flex-1 h-12 rounded-[18px] bg-accent-goldDim border border-accent-gold/30 text-accent-gold text-[14px] font-medium transition-colors active:scale-[0.98]"
+                  className="flex-1 h-12 rounded-[18px] border text-[14px] font-medium transition-colors active:scale-[0.98]"
+                  style={{
+                    background: `rgba(${theme.primaryRgb},0.08)`,
+                    borderColor: `rgba(${theme.primaryRgb},0.25)`,
+                    color: theme.primaryLight,
+                  }}
                 >
                   完成
                 </button>
@@ -218,6 +229,11 @@ function FocusTimerBase() {
                     </span>
                   </>
                 )}
+              </div>
+
+              {/* 名言 —— 专注中保持显示，字号更小、不抢主视线 */}
+              <div className="mt-5">
+                <QuoteBlock variant="running" />
               </div>
             </motion.div>
           )}
