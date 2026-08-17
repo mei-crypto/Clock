@@ -23,20 +23,20 @@ function QuoteBlockBase({ variant = 'idle' }: Props) {
       {currentQuote && (
         <motion.div
           key={currentQuote.text + variant}
-          className="flex flex-col items-center max-w-[320px] text-center"
+          className="w-full flex flex-col items-center text-center"
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -6 }}
           transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
         >
           <p
-            className={`${textSize} leading-[1.7] font-display italic tracking-wide`}
+            className={`${textSize} leading-[1.7] font-display max-w-[300px]`}
             style={{ color: `rgba(${theme.primaryRgb}, ${textOpacity})` }}
           >
             {currentQuote.text}
           </p>
           {currentQuote.author && (
-            <span className={`mt-2 ${authorSize} tracking-[0.2em] text-text-quaternary`}>
+            <span className={`mt-2 ${authorSize} tracking-[0.15em] text-text-quaternary whitespace-nowrap`}>
               —— {currentQuote.author}
             </span>
           )}

@@ -84,7 +84,7 @@ export default function App() {
       <ImmersiveBackground running={status === 'running'} progress={progress} />
 
       {/* 顶部导航栏 */}
-      <header className="safe-top px-6 pt-4 pb-2 flex items-center justify-between relative z-10">
+      <header className="safe-top px-6 pt-4 pb-2 flex items-center justify-between relative z-30">
         <div className="flex items-center gap-2.5">
           {/* 精致 logo — 流体水滴图标 + 产品名（长按 1.5s 打开开发面板） */}
           <div
